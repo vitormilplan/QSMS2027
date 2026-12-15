@@ -1,17 +1,15 @@
 // ===================================================================
-//  Configuração do Firebase
-//  Cole aqui o objeto firebaseConfig do seu projeto
-//  (Console do Firebase → Configurações do projeto → Seus apps → Web).
-//  Enquanto estiver com "COLE_AQUI", o painel funciona em MODO LOCAL
-//  (dados salvos só no navegador).
+//  Configuração do Firebase — projeto QSMS 2027
+//  (Estas chaves identificam o projeto; não são senhas. Quem protege
+//   os dados é o login e as regras do Firestore.)
 // ===================================================================
 window.FIREBASE_CONFIG = {
-  apiKey: "COLE_AQUI",
-  authDomain: "seu-projeto.firebaseapp.com",
-  projectId: "seu-projeto",
-  storageBucket: "seu-projeto.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000"
+  apiKey: "AIzaSyB_G9FB-Tp-MK12rEMRUGEYl9TLwpFCqsc",
+  authDomain: "qsms-2027.firebaseapp.com",
+  projectId: "qsms-2027",
+  storageBucket: "qsms-2027.firebasestorage.app",
+  messagingSenderId: "125504330300",
+  appId: "1:125504330300:web:8396f9c180373ae01f4139"
 };
 
 // Nome do painel no banco. Troque se quiser ter mais de um painel
