@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Qualquer usuário logado (criado por você em Authentication) pode ler e editar o painel.
+    match /paineis/{painelId}/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+    match /paineis/{painelId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // OPCIONAL – para liberar só e-mails da empresa, troque as duas condições acima por:
+    //   if request.auth != null && request.auth.token.email.matches('.*@milplan[.]com[.]br$');
+  }
+}
