@@ -6,8 +6,7 @@ Com o Firebase configurado, todos os usuários veem e editam os mesmos dados em 
 ## Arquivos
 | Arquivo | Para que serve |
 |---|---|
-| `index.html` | O painel (logo embutido) |
-| `firebase-config.js` | **Você edita:** chaves do seu projeto Firebase |
+| `index.html` | O painel (logo e chaves do Firebase embutidos) |
 | `firestore.rules` | Regras de segurança para colar no Firebase |
 | `.nojekyll` | Faz o GitHub Pages servir os arquivos como estão |
 | `assets/logo-milplan.png` | Cópia do logo original |
@@ -23,7 +22,7 @@ Com o Firebase configurado, todos os usuários veem e editam os mesmos dados em 
 5. **Usuários:** em *Authentication → Usuários → Adicionar usuário*, crie um login (e-mail + senha) para cada pessoa que vai usar o painel.
 6. **Chaves do app:** em *Configurações do projeto (engrenagem) → Seus apps → ícone Web `</>`*,
    registre o app (qualquer nome). Copie o objeto `firebaseConfig` que aparece.
-7. Abra `firebase-config.js` e substitua os valores de exemplo pelos do seu projeto.
+7. As chaves ficam no início do `index.html` (bloco `window.FIREBASE_CONFIG`). Já estão preenchidas com o projeto **QSMS 2027**.
 
 > As chaves do `firebaseConfig` não são senhas — podem ficar públicas no GitHub.
 > Quem protege os dados são o login e as regras do passo 3.
@@ -40,24 +39,27 @@ adicione `SEU-USUARIO.github.io`. **Sem isso o login não funciona no site publi
 ---
 
 ## Como usar
-- **Visão geral** – indicadores e gráficos; filtros por setor, pessoa e ação (clicar numa barra também filtra).
-- **Ações e previsto** – ações, responsáveis e previsto por mês. Clique no **lápis** ao lado do nome para
+- **Visão geral** – indicadores e gráficos; filtros por área, pessoa e ação (gráficos, indicadores e tabela seguem o filtro) (clicar numa barra também filtra).
+- **Ações e previsto** – ações, responsáveis (pessoas e áreas) e previsto por mês. Clique no **lápis** ao lado do nome para
   editar o lançamento: dá para digitar o *avanço do mês* (ex.: 25, 12,5) ou o *acumulado*.
   Toda mudança na distribuição fica registrada no **histórico de reprogramação** da ação
   (data, quem mudou, motivo e meses alterados). O selo ↻ mostra quantas vezes a ação foi reprogramada.
 - **Reportar avanço** – avanço (0–100) e comentário por ação e mês. O histórico mostra quem reportou.
-- **Pessoas** – cadastro de setores e de pessoas (nome, cargo e um ou mais setores).
+- **Pessoas** – cadastro de áreas e de pessoas (nome, cargo e uma ou mais áreas).
   Essas pessoas são as responsáveis pelas ações; não precisam ter login.
+- **Atribuição** – cada ação pode ter pessoas específicas e/ou áreas inteiras (botão *+ Atribuir*).
+  Filtrar por área mostra as ações marcadas para a área ou para alguém dela;
+  filtrar por pessoa mostra as ações marcadas para ela ou para uma área dela.
 
 **Passar dados antigos para a nuvem:** antes de configurar o Firebase, use **Exportar** no painel antigo.
 Depois de logado no painel novo, use **Importar** com esse arquivo.
 
 **Backup:** o botão **Exportar** baixa todos os dados em `.json` a qualquer momento.
 
-**Mais de um painel:** em `firebase-config.js`, troque `PAINEL_ID` (ex.: `"qualidade"`, `"obras"`)
+**Mais de um painel:** no início do `index.html`, troque `PAINEL_ID` (ex.: `"qualidade"`, `"obras"`)
 e publique em outro repositório — cada um fica separado no mesmo projeto Firebase.
 
-**Sem Firebase:** enquanto `apiKey` estiver como `COLE_AQUI`, o painel roda em *Modo local*
+**Sem Firebase:** se `apiKey` estiver como `COLE_AQUI`, o painel roda em *Modo local*
 (dados só no navegador, com dados de exemplo).
 
 ## Custo

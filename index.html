@@ -10,7 +10,21 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/700.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="firebase-config.js"></script>
+<script>
+// Configuração do Firebase — projeto QSMS 2027 (não são senhas; o acesso é protegido pelo login e pelas regras do Firestore)
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB_G9FB-Tp-MK12rEMRUGEYl9TLwpFCqsc",
+  authDomain: "qsms-2027.firebaseapp.com",
+  projectId: "qsms-2027",
+  storageBucket: "qsms-2027.firebasestorage.app",
+  messagingSenderId: "125504330300",
+  appId: "1:125504330300:web:8396f9c180373ae01f4139"
+};
+
+// Nome do painel no banco. Troque se quiser ter mais de um painel
+// (ex.: um por área) usando o mesmo projeto Firebase.
+window.PAINEL_ID = "principal";
+</script>
 <style>
   :root{
     --navy:#003055; --navy-2:#0B4170; --navy-soft:#E8EEF5;
@@ -179,11 +193,17 @@
 
   /* filtros */
   .filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 16px;margin-bottom:20px}
-  .filters .fl{display:flex;align-items:center;gap:8px}
-  .filters .fl > span{font-size:12px;font-weight:600;color:var(--steel);text-transform:uppercase;letter-spacing:.05em}
-  .filters .select{min-width:170px}
+  .filters .fl{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0;max-width:100%}
+  .filters .fl.acao{flex:2 1 260px}
+  .filters .fl > span{font-size:12px;font-weight:600;color:var(--steel);text-transform:uppercase;letter-spacing:.05em;flex-shrink:0}
+  .filters .select{flex:1;min-width:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .filters .ctx{white-space:nowrap}
+  .card-h > div:first-child{min-width:0;flex:1}
+  #subGeral,#subAcoes{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .act{max-width:320px}
   .filters .select.active{border-color:var(--navy);background-color:var(--navy-soft);color:var(--navy);font-weight:600}
   .filters .ctx{margin-left:auto;font-size:12.5px;color:var(--muted)}
+  .filters .linkbtn{flex-shrink:0}
   .linkbtn{border:none;background:none;color:var(--red);font:inherit;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:8px}
   .linkbtn:hover{background:var(--red-soft)}
   .linkbtn[hidden]{display:none}
@@ -250,7 +270,7 @@
   .pen{flex-shrink:0;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--steel);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .pen:hover{border-color:var(--navy);color:var(--navy);background:var(--navy-soft)}
   .pen svg{width:14px;height:14px}
-  .nm2{font-weight:600;cursor:pointer}
+  .nm2{font-weight:600;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:240px}
   .nm2:hover{color:var(--navy);text-decoration:underline}
   .rp{display:inline-flex;font-size:11px;font-weight:700;color:#9A6A00;background:#FFF4D6;border-radius:999px;padding:2px 7px;cursor:pointer;white-space:nowrap}
   .rcell{width:46px;height:42px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;line-height:1.1;transition:.15s}
@@ -267,6 +287,11 @@
   .setor input:hover{border-color:var(--line)}
   .setor input:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px var(--navy-soft);background:#fff}
   .setor .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+  .chip.ar{background:#FDF0EF;color:var(--red);padding:3px 4px 3px 8px;font-weight:600}
+  .chip.ar svg{width:14px;height:14px;flex-shrink:0}
+  .chip.ar.sm{padding:3px 9px 3px 7px}
+  .resp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .addp optgroup{font-style:normal;color:var(--steel)}
   .chip.st{background:#F1F3F7;color:var(--steel);padding:3px 4px 3px 10px;font-weight:600}
   .person .chips{min-width:0}
 
@@ -315,7 +340,7 @@
   @media (max-width:1050px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2,.rep{grid-template-columns:1fr}}
   @media (max-width:700px){
     .mgrid{grid-template-columns:repeat(3,1fr)}
-    .pform{grid-template-columns:1fr} .filters .select{min-width:0;flex:1} .filters .fl{width:100%}
+    .pform{grid-template-columns:1fr} .filters .fl{flex-basis:100%}
     .kpis{grid-template-columns:1fr 1fr}
     .topbar .in{flex-wrap:wrap;padding:10px 16px}.sep{display:none}
     .hero .in{padding:22px 16px 80px} main{padding:0 16px 40px}
@@ -369,9 +394,9 @@
   <section id="geral" class="on">
     <div class="filters">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-      <div class="fl"><span>Setor</span><select id="fltSetor" class="select"></select></div>
+      <div class="fl"><span>Área</span><select id="fltSetor" class="select"></select></div>
       <div class="fl"><span>Pessoa</span><select id="fltPessoa" class="select"></select></div>
-      <div class="fl"><span>Ação</span><select id="fltAcao" class="select"></select></div>
+      <div class="fl acao"><span>Ação</span><select id="fltAcao" class="select"></select></div>
       <button class="linkbtn" id="fltLimpar" onclick="limparFiltros()" hidden>Limpar filtros</button>
       <div class="ctx" id="fltCtx"></div>
     </div>
@@ -447,14 +472,14 @@
   <section id="pessoas">
     <div class="grid2 pgrid">
       <div class="card">
-        <div class="card-h"><div><h2>Cadastrar pessoa</h2><p class="sub">Depois, atribua as pessoas às ações na aba “Ações e previsto”.</p></div></div>
+        <div class="card-h"><div><h2>Cadastrar pessoa</h2><p class="sub">Depois, atribua pessoas ou áreas às ações na aba “Ações e previsto”.</p></div></div>
         <div class="fg"><label class="lbl">Nome</label><input id="pNome" class="inp" placeholder="Ex.: Maria Oliveira"></div>
         <div class="fg"><label class="lbl">Cargo / função</label><input id="pCargo" class="inp" placeholder="Ex.: Coordenadora de Qualidade"></div>
-        <div class="fg"><label class="lbl">Setores</label><div class="chips" id="pSetores"></div></div>
+        <div class="fg"><label class="lbl">Áreas</label><div class="chips" id="pSetores"></div></div>
         <button class="btn" onclick="novaPessoa()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adicionar pessoa</button>
       </div>
       <div class="card">
-        <div class="card-h"><div><h2>Setores</h2><p class="sub">Uma pessoa pode estar em mais de um setor. Clique no nome para renomear.</p></div></div>
+        <div class="card-h"><div><h2>Áreas</h2><p class="sub">Uma pessoa pode estar em mais de uma área, e uma ação pode ser atribuída a uma área inteira. Clique no nome para renomear.</p></div></div>
         <div class="srow"><input id="sNome" class="inp" placeholder="Ex.: Engenharia"><button class="btn" onclick="novoSetor()">Adicionar</button></div>
         <div id="setList" class="setlist"></div>
       </div>
@@ -516,11 +541,11 @@ function exemplo(){
   const setores = [st('Qualidade'), st('Planejamento'), st('Recursos Humanos')];
   const p = (nome,cargo,sts) => ({id:uid(), nome, cargo, setorIds:sts.map(i=>setores[i].id)});
   const pessoas = [p('Ana Souza','Analista de Processos',[0]), p('Bruno Lima','Engenheiro de Planejamento',[1]), p('Carla Dias','Coordenadora de RH',[2,0]), p('Diego Alves','Analista da Qualidade',[0])];
-  const a = (nome, resp, prev) => ({id:uid(), nome, respIds:resp.map(i=>pessoas[i].id), previsto:prev, historico:[]});
+  const a = (nome, resp, prev, sts=[]) => ({id:uid(), nome, respIds:resp.map(i=>pessoas[i].id), setorIds:sts.map(i=>setores[i].id), previsto:prev, historico:[]});
   const acoes = [
     a('Mapear processos críticos',[0],     [10,25,40,55,70,85,100,null,null,null,null,null]),
     a('Implantar indicadores',[1,0],       [0,5,15,25,35,50,60,70,80,90,100,null]),
-    a('Treinar equipe',[2],                [0,0,10,20,30,40,50,60,75,90,100,null]),
+    a('Treinar equipe',[],                [0,0,10,20,30,40,50,60,75,90,100,null], [2]),
     a('Revisar procedimentos',[3,2],       [5,10,20,30,40,50,60,70,80,85,95,100]),
   ];
   const r = (i,m,v,c) => ({id:uid(), acaoId:acoes[i].id, mes:m, valor:v, comentario:c, data:new Date(2026,m,20).toISOString()});
@@ -545,7 +570,7 @@ function migrar(d){
   d.pessoas = d.pessoas || []; d.setores = d.setores || [];
   d.pessoas.forEach(p=>{ p.setorIds = p.setorIds || []; });
   d.acoes.forEach(a=>{
-    a.historico = a.historico || [];
+    a.historico = a.historico || []; a.setorIds = a.setorIds || [];
     if(!a.respIds){
       a.respIds = [];
       const n = (a.resp||'').trim();
@@ -632,7 +657,7 @@ async function iniciarFirebase(){
       if(user){ mostrarLogin(false); conectar(); }
       else { desconectar(); mostrarLogin(true); setSync(null); }
     });
-  }catch(e){ console.error(e); setSync('Falha ao carregar o Firebase', true); mostrarLogin(true, 'Não foi possível carregar o Firebase. Verifique a internet e o arquivo firebase-config.js.'); }
+  }catch(e){ console.error(e); setSync('Falha ao carregar o Firebase', true); mostrarLogin(true, 'Não foi possível carregar o Firebase. Verifique a internet e recarregue a página.'); }
 }
 function erroSync(e){
   console.error(e);
@@ -653,7 +678,7 @@ function conectar(){
   COLS.forEach(c=> unsubs.push(onSnapshot(collection(FB.db,'paineis',PAINEL,c), snap=>{
     S[c] = snap.docs.map(d=>d.data()).sort(porOrdem);
       if(c==='pessoas') S.pessoas.forEach(p=>{ p.setorIds = p.setorIds || []; });
-      if(c==='acoes') S.acoes.forEach(a=>{ a.historico = a.historico || []; });
+      if(c==='acoes') S.acoes.forEach(a=>{ a.historico = a.historico || []; a.setorIds = a.setorIds || []; a.respIds = a.respIds || []; });
     pronto(c); agendarRender();
   }, erroSync)));
 }
@@ -687,7 +712,7 @@ async function esqueci(){
 function sair(){ if(FB) FB.au.signOut(FB.auth); }
 function atualizaUser(){
   const box = document.getElementById('userBox');
-  if(!MODO_FB){ box.innerHTML = '<span class="mode" title="Configure o firebase-config.js para usar em equipe">Modo local</span>'; return; }
+  if(!MODO_FB){ box.innerHTML = '<span class="mode" title="Firebase não configurado: dados salvos só neste navegador">Modo local</span>'; return; }
   box.innerHTML = usuario ? `<span class="av" title="${esc(usuario.email)}">${ini(usuario.email.split('@')[0].replace(/[._-]/g,' '))}</span>
     <button class="ib" onclick="sair()" title="Sair (${esc(usuario.email)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span class="lb">Sair</span></button>` : '';
 }
@@ -718,15 +743,21 @@ const fmtDiv = d => (d>0?'+':d<0?'−':'')+fmt(Math.abs(d));
 const ini = n => (n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 const pessoa = id => S.pessoas.find(p=>p.id===id);
 const nomesResp = a => a.respIds.map(pessoa).filter(Boolean);
-const acoesDaPessoa = pid => S.acoes.filter(a=>a.respIds.includes(pid));
+const areasResp = a => (a.setorIds||[]).map(id=>S.setores.find(x=>x.id===id)).filter(Boolean);
+const ICON_AREA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0112 0"/><path d="M16 5a3 3 0 010 6M18 13.5a6 6 0 013 5.5"/></svg>';
+const acoesDiretas = pid => S.acoes.filter(a=>a.respIds.includes(pid));
+// ação envolve a pessoa se ela foi marcada OU se uma área dela foi marcada
+const envolvePessoa = (a,pid) => a.respIds.includes(pid) || (a.setorIds||[]).some(sid=>(pessoa(pid)?.setorIds||[]).includes(sid));
+const acoesDaPessoa = pid => S.acoes.filter(a=>envolvePessoa(a,pid));
 const contagem = () => `${S.acoes.length} ${S.acoes.length===1?'ação':'ações'} · ${S.pessoas.length} ${S.pessoas.length===1?'pessoa':'pessoas'}`;
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 const setor = id => S.setores.find(x=>x.id===id);
 const pessoasDoSetor = sid => S.pessoas.filter(p=>(p.setorIds||[]).includes(sid));
-const acaoNoSetor = (a,sid) => a.respIds.some(pid=>(pessoa(pid)?.setorIds||[]).includes(sid));
+// ação pertence à área se a área foi marcada OU se alguém da área foi marcado
+const acaoNoSetor = (a,sid) => (a.setorIds||[]).includes(sid) || a.respIds.some(pid=>(pessoa(pid)?.setorIds||[]).includes(sid));
 const pessoasVisiveis = () => F.setor ? pessoasDoSetor(F.setor) : S.pessoas;
-function acoesBase(){ return S.acoes.filter(a=> (!F.setor || acaoNoSetor(a,F.setor)) && (!F.pessoa || a.respIds.includes(F.pessoa))); }
+function acoesBase(){ return S.acoes.filter(a=> (!F.setor || acaoNoSetor(a,F.setor)) && (!F.pessoa || envolvePessoa(a,F.pessoa))); }
 function acoesFiltradas(){ return acoesBase().filter(a=> !F.acao || a.id===F.acao); }
 const nReprog = a => (a.historico||[]).filter(h=>h.tipo==='reprogramacao').length;
 const curva = a => MESES.map((_,i)=>previstoMes(a,i));
@@ -820,9 +851,9 @@ function renderFiltros(){
   const base = acoesBase();
   if(F.acao && !base.some(a=>a.id===F.acao)) F.acao='';
   const ss=document.getElementById('fltSetor'), sp=document.getElementById('fltPessoa'), sa=document.getElementById('fltAcao');
-  ss.innerHTML = '<option value="">Todos os setores</option>' + S.setores.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('');
-  sp.innerHTML = `<option value="">Todas as pessoas${F.setor?' do setor':''}</option>` + pv.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('');
-  sa.innerHTML = `<option value="">Todas as ações${F.pessoa?' da pessoa':F.setor?' do setor':''}</option>` + base.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('');
+  ss.innerHTML = '<option value="">Todas as áreas</option>' + S.setores.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('');
+  sp.innerHTML = `<option value="">Todas as pessoas${F.setor?' da área':''}</option>` + pv.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+  sa.innerHTML = `<option value="">Todas as ações${F.pessoa?' da pessoa':F.setor?' da área':''}</option>` + base.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('');
   ss.value=F.setor; sp.value=F.pessoa; sa.value=F.acao;
   ss.classList.toggle('active',!!F.setor); sp.classList.toggle('active',!!F.pessoa); sa.classList.toggle('active',!!F.acao);
   document.getElementById('fltLimpar').hidden = !(F.setor||F.pessoa||F.acao);
@@ -893,8 +924,7 @@ function render(){
       const badge = rr===null ? '<span class="badge none">Sem reporte</span>' : late ? '<span class="badge late">● Atrasada</span>' : '<span class="badge ok">● No prazo</span>';
       const nr = nReprog(a);
       return `<tr><td class="act">${esc(a.nome)}${nr?` <span class="rp" title="Reprogramada ${nr}x">↻ ${nr}</span>`:''}</td>
-        <td><span class="who"><span class="stack">${ps.map(x=>`<span class="av" title="${esc(x.nome)}">${ini(x.nome)}</span>`).join('')||'<span class="av">?</span>'}</span>
-          <span class="names">${ps.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem responsável'}</span></span></td>
+        <td>${respResumo(a)}</td>
         <td>${badge}</td>
         <td class="prog"><div class="t"><div class="f ${late?'late':''}" style="width:${r}%"></div><div class="m" style="left:${p}%"></div></div>
           <div class="n"><span>Real ${fmt(r)}%</span><span>Prev ${fmt(p)}%</span></div></td>
@@ -906,12 +936,12 @@ function render(){
   document.getElementById('tbPlan').innerHTML = `
     <thead><tr><th>Ação</th><th>Responsáveis</th>${MESES.map(x=>`<th class="num">${x}</th>`).join('')}<th></th></tr></thead><tbody>` +
     S.acoes.map(a=>{
-      const livres = S.pessoas.filter(p=>!a.respIds.includes(p.id)), cv = curva(a), ic = incs(cv), nr = nReprog(a);
+      const cv = curva(a), ic = incs(cv), nr = nReprog(a);
       return `<tr>
       <td><div class="aname"><button class="pen" title="Editar lançamento e ver histórico" onclick="abrirLancamento('${a.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
-        <span class="nm2" onclick="abrirLancamento('${a.id}')">${esc(a.nome)}</span>${nr?`<span class="rp" title="Reprogramada ${nr}x — clique para ver o histórico" onclick="abrirLancamento('${a.id}')">↻ ${nr}</span>`:''}</div></td>
-      <td><div class="chips">${nomesResp(a).map(p=>`<span class="chip"><span class="av">${ini(p.nome)}</span>${esc(p.nome.split(' ')[0])}<button title="Remover" onclick="desatribuir('${a.id}','${p.id}')">×</button></span>`).join('')}
-        <select class="addp" onchange="atribuir('${a.id}',this.value)"><option value="">+ Pessoa</option>${livres.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}<option value="__nova">Cadastrar nova…</option></select></div></td>
+        <span class="nm2" title="${esc(a.nome)}" onclick="abrirLancamento('${a.id}')">${esc(a.nome)}</span>${nr?`<span class="rp" title="Reprogramada ${nr}x — clique para ver o histórico" onclick="abrirLancamento('${a.id}')">↻ ${nr}</span>`:''}</div></td>
+      <td><div class="chips">${areasResp(a).map(x=>`<span class="chip ar" title="Área inteira">${ICON_AREA}${esc(x.nome)}<button title="Remover" onclick="desatribuir('${a.id}','s:${x.id}')">×</button></span>`).join('')}${nomesResp(a).map(p=>`<span class="chip"><span class="av">${ini(p.nome)}</span>${esc(p.nome.split(' ')[0])}<button title="Remover" onclick="desatribuir('${a.id}','p:${p.id}')">×</button></span>`).join('')}
+        ${seletorAtribuir(a)}</div></td>
       ${cv.map((v,i)=>`<td><div class="rcell" style="background:rgba(0,48,85,${(v/100*.16).toFixed(3)})" title="${MESES[i]}: ${fmt(v)}% acumulado (+${fmt(ic[i])} no mês)" onclick="abrirLancamento('${a.id}')">
           <b>${fmt(v)}</b><small>${ic[i]?'+'+fmt(ic[i]):''}</small></div></td>`).join('')}
       <td><button class="x" title="Excluir ação" onclick="delAcao('${a.id}')">${ICON_X}</button></td></tr>`; }).join('') +
@@ -919,10 +949,10 @@ function render(){
 
   // Setores
   document.getElementById('setList').innerHTML = S.setores.length ? S.setores.map(x=>{
-    const n = pessoasDoSetor(x.id).length;
+    const n = pessoasDoSetor(x.id).length, na = S.acoes.filter(a=>(a.setorIds||[]).includes(x.id)).length;
     return `<div class="setor"><input value="${esc(x.nome)}" onchange="editSetor('${x.id}',this.value)" title="Clique para renomear">
-      <span class="cnt">${n} ${n===1?'pessoa':'pessoas'}</span><button class="x" title="Excluir setor" onclick="delSetor('${x.id}')">${ICON_X}</button></div>`; }).join('')
-    : '<div class="empty" style="padding:12px">Nenhum setor ainda.</div>';
+      <span class="cnt">${n} ${n===1?'pessoa':'pessoas'}${na?` · ${na} ${na===1?'ação':'ações'}`:''}</span><button class="x" title="Excluir área" onclick="delSetor('${x.id}')">${ICON_X}</button></div>`; }).join('')
+    : '<div class="empty" style="padding:12px">Nenhuma área ainda.</div>';
 
   // Cadastro de pessoa: setores escolhidos
   novoSetores = novoSetores.filter(id=>setor(id));
@@ -992,20 +1022,40 @@ function delAcao(id){
   if(!confirm('Excluir esta ação e seus reportes?')) return;
   exec(DB.lote([{tipo:'del',col:'acoes',id}, ...S.reportes.filter(r=>r.acaoId===id).map(r=>({tipo:'del',col:'reportes',id:r.id}))]), 'Ação excluída');
 }
-function atribuir(aid,pid){
-  document.activeElement && document.activeElement.blur();
-  if(!pid) return;
-  if(pid==='__nova'){ irPara('pessoas'); document.getElementById('pNome').focus(); render(); return; }
-  const a = acao(aid); exec(DB.put('acoes',{...a, respIds:[...a.respIds,pid]}), 'Pessoa atribuída');
+function seletorAtribuir(a){
+  const ar = S.setores.filter(x=>!(a.setorIds||[]).includes(x.id)), ps = S.pessoas.filter(p=>!a.respIds.includes(p.id));
+  return `<select class="addp" onchange="atribuir('${a.id}',this.value)"><option value="">+ Atribuir</option>
+    ${ar.length?`<optgroup label="Área inteira">${ar.map(x=>`<option value="s:${x.id}">${esc(x.nome)}</option>`).join('')}</optgroup>`:''}
+    ${ps.length?`<optgroup label="Pessoa">${ps.map(p=>`<option value="p:${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>`:''}
+    <optgroup label="Cadastrar"><option value="__novaa">Nova área…</option><option value="__nova">Nova pessoa…</option></optgroup></select>`;
 }
-function desatribuir(aid,pid){ const a = acao(aid); exec(DB.put('acoes',{...a, respIds:a.respIds.filter(x=>x!==pid)})); }
+function respResumo(a){
+  const ar = areasResp(a), ps = nomesResp(a);
+  if(!ar.length && !ps.length) return '<span class="who"><span class="av">?</span><span class="names">Sem responsável</span></span>';
+  return `<div class="resp">${ar.map(x=>`<span class="chip ar sm" title="Área inteira">${ICON_AREA}${esc(x.nome)}</span>`).join('')}
+    ${ps.length?`<span class="who"><span class="stack">${ps.map(x=>`<span class="av" title="${esc(x.nome)}">${ini(x.nome)}</span>`).join('')}</span><span class="names">${ps.map(x=>esc(x.nome.split(' ')[0])).join(', ')}</span></span>`:''}</div>`;
+}
+function atribuir(aid,v){
+  document.activeElement && document.activeElement.blur();
+  if(!v) return;
+  if(v==='__nova'){ irPara('pessoas'); document.getElementById('pNome').focus(); render(); return; }
+  if(v==='__novaa'){ irPara('pessoas'); irParaNovoSetor(); return; }
+  const a = acao(aid), [t,id] = v.split(':');
+  if(t==='s') exec(DB.put('acoes',{...a, setorIds:[...(a.setorIds||[]),id]}), 'Área atribuída');
+  else exec(DB.put('acoes',{...a, respIds:[...a.respIds,id]}), 'Pessoa atribuída');
+}
+function desatribuir(aid,v){
+  const a = acao(aid), [t,id] = v.split(':');
+  if(t==='s') exec(DB.put('acoes',{...a, setorIds:(a.setorIds||[]).filter(x=>x!==id)}));
+  else exec(DB.put('acoes',{...a, respIds:a.respIds.filter(x=>x!==id)}));
+}
 
 /* setores */
 let novoSetores = [];
 function setorChips(ids, fnTirar, fnPor){
   const livres = S.setores.filter(x=>!ids.includes(x.id));
   return ids.map(setor).filter(Boolean).map(x=>`<span class="chip st">${esc(x.nome)}<button type="button" title="Remover" onclick="(${fnTirar})('${x.id}')">×</button></span>`).join('') +
-    `<select class="addp" onchange="(${fnPor})(this.value)"><option value="">+ Setor</option>${livres.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('')}<option value="__novo">Cadastrar setor…</option></select>`;
+    `<select class="addp" onchange="(${fnPor})(this.value)"><option value="">+ Área</option>${livres.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('')}<option value="__novo">Cadastrar área…</option></select>`;
 }
 function irParaNovoSetor(){ document.activeElement && document.activeElement.blur(); render(); const i=document.getElementById('sNome'); i.scrollIntoView({behavior:'smooth',block:'center'}); i.focus(); }
 function porNovoSetor(id){ if(id==='__novo') return irParaNovoSetor(); if(id){ novoSetores.push(id); } document.activeElement.blur(); render(); }
@@ -1017,16 +1067,19 @@ function porSetorPessoa(pid,id){
 }
 function tirarSetorPessoa(pid,id){ const p=pessoa(pid); exec(DB.put('pessoas',{...p, setorIds:(p.setorIds||[]).filter(x=>x!==id)})); }
 function novoSetor(){
-  const i=document.getElementById('sNome'), nome=i.value.trim(); if(!nome) return toast('Informe o nome do setor');
-  if(S.setores.some(x=>x.nome.toLowerCase()===nome.toLowerCase())) return toast('Esse setor já existe');
-  exec(DB.put('setores',{id:uid(), nome, ordem:Date.now()}), 'Setor cadastrado'); i.value=''; i.focus();
+  const i=document.getElementById('sNome'), nome=i.value.trim(); if(!nome) return toast('Informe o nome da área');
+  if(S.setores.some(x=>x.nome.toLowerCase()===nome.toLowerCase())) return toast('Essa área já existe');
+  exec(DB.put('setores',{id:uid(), nome, ordem:Date.now()}), 'Área cadastrada'); i.value=''; i.focus();
 }
 function editSetor(id,v){ v=v.trim(); if(!v) return render(); exec(DB.put('setores',{...setor(id), nome:v})); }
 function delSetor(id){
   const ps = pessoasDoSetor(id);
-  if(!confirm(ps.length ? `${ps.length} pessoa(s) estão neste setor. Excluir mesmo assim? O setor sai do cadastro delas.` : 'Excluir este setor?')) return;
+  if(!confirm(ps.length ? `${ps.length} pessoa(s) estão nesta área. Excluir mesmo assim? A área sai do cadastro delas e das ações.` : 'Excluir esta área?')) return;
   if(F.setor===id) F.setor='';
-  exec(DB.lote([{tipo:'del',col:'setores',id}, ...ps.map(p=>({tipo:'put',col:'pessoas',obj:{...p, setorIds:p.setorIds.filter(x=>x!==id)}}))]), 'Setor excluído');
+  const as = S.acoes.filter(a=>(a.setorIds||[]).includes(id));
+  exec(DB.lote([{tipo:'del',col:'setores',id},
+    ...ps.map(p=>({tipo:'put',col:'pessoas',obj:{...p, setorIds:p.setorIds.filter(x=>x!==id)}})),
+    ...as.map(a=>({tipo:'put',col:'acoes',obj:{...a, setorIds:a.setorIds.filter(x=>x!==id)}}))]), 'Área excluída');
 }
 
 /* lançamento da ação (previsto) + histórico de reprogramação */
@@ -1101,7 +1154,7 @@ function salvarLancamento(){
   const depois = LC.cum.map(r1), motivo = document.getElementById('mdMotivo').value.trim(), agora = new Date().toISOString(), autor = usuario?usuario.email:'';
   if(!LC.id){
     const hist = depois.some(v=>v>0) ? [{id:uid(), tipo:'inicial', data:agora, autor, motivo:'', antes:Array(12).fill(0), depois}] : [];
-    exec(DB.put('acoes',{id:uid(), nome, respIds:[], previsto:depois, historico:hist, ordem:Date.now()}), 'Ação criada');
+    exec(DB.put('acoes',{id:uid(), nome, respIds:[], setorIds:[], previsto:depois, historico:hist, ordem:Date.now()}), 'Ação criada');
     return fecharLancamento();
   }
   const a = acao(LC.id), antes = curva(a).map(r1);
@@ -1124,7 +1177,7 @@ function novaPessoa(){
 }
 function editPessoa(id,k,v){ const p=pessoa(id); v=v.trim(); if(k==='nome'&&!v) return render(); exec(DB.put('pessoas',{...p,[k]:v})); }
 function delPessoa(id){
-  const as = acoesDaPessoa(id);
+  const as = acoesDiretas(id);
   if(!confirm(as.length ? `Esta pessoa está em ${as.length} ação(ões). Excluir mesmo assim? Ela será removida das ações.` : 'Excluir esta pessoa?')) return;
   exec(DB.lote([{tipo:'del',col:'pessoas',id}, ...as.map(a=>({tipo:'put',col:'acoes',obj:{...a, respIds:a.respIds.filter(x=>x!==id)}}))]), 'Pessoa excluída');
 }
