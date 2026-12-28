@@ -1,0 +1,102 @@
+rules_version = '2';
+// =====================================================================
+//  Regras de segurança — Painel de Avanço MILPLAN
+//
+//  • Só entra quem estiver na coleção "acessos" (documento = e-mail).
+//  • Níveis: admin (tudo) · editor (cadastra/edita/envia p/ lixeira) · leitor (só vê).
+//  • Ninguém além do admin apaga um documento de verdade: excluir no painel
+//    só marca como "excluido" (lixeira). Só o admin restaura ou apaga de vez.
+//  • O registro de alterações (log) só aceita inclusões: ninguém edita
+//    nem apaga o histórico, nem o admin.
+//  • Ninguém altera o próprio nível nem remove o próprio acesso.
+//  • Cadastro pela página: a pessoa cria a conta, confirma o e-mail e envia
+//    uma solicitação; só entra depois que um admin aprovar.
+//  • Antes do login, só os nomes das áreas e das obras ficam visíveis (para o cadastro).
+//  • Nível "obra": vê só a própria obra; não lê nada da sede.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Uma única consulta por verificação (o Firestore limita consultas por requisição).
+    // Se o e-mail não estiver em "acessos", a consulta falha e o pedido é negado.
+    function emailDe()  { return request.auth.token.email.lower(); }
+    function nivel()    { return get(/databases/$(database)/documents/acessos/$(emailDe())).data.papel; }
+    function logado()   { return request.auth != null && request.auth.token.email != null; }
+    function liberado() { return logado() && nivel() in ['admin', 'editor', 'leitor']; }   // = pessoas da sede
+    function admin()    { return logado() && nivel() == 'admin'; }
+    function editor()   { return logado() && nivel() in ['admin', 'editor']; }
+    // "obra" precisa ter a obra definida
+    function nivelValido() {
+      return request.resource.data.papel in ['admin', 'editor', 'leitor']
+          || (request.resource.data.papel == 'obra' && request.resource.data.obraId is string && request.resource.data.obraId.size() > 0);
+    }
+    function colecaoDados(c) { return c in ['setores', 'pessoas', 'acoes', 'reportes', 'obras']; }
+    // quem é de obra lê só o documento da própria obra (nada da sede)
+    function minhaObra(id) {
+      return logado() && nivel() == 'obra'
+          && get(/databases/$(database)/documents/acessos/$(emailDe())).data.get('obraId', '') == id;
+    }
+
+    // editor não tira nada da lixeira (só o admin restaura)
+    function naoRestaura() {
+      return !(resource.data.get('excluido', false) == true
+               && request.resource.data.get('excluido', false) != true);
+    }
+
+    // ---------- lista de acessos ----------
+    match /acessos/{email} {
+      allow read:   if logado() && (email == emailDe() || admin());
+      allow create: if admin() && nivelValido();
+      allow update: if admin() && email != emailDe() && nivelValido();
+      allow delete: if admin() && email != emailDe();
+    }
+
+    // ---------- cadastro pela página: solicitação de acesso ----------
+    // Cada pessoa só cria a solicitação do PRÓPRIO e-mail, e só depois de confirmar o e-mail.
+    // Ela não consegue aprovar a si mesma: aprovar = criar o documento em "acessos" (só admin).
+    match /solicitacoes/{email} {
+      allow read:   if logado() && (email == emailDe() || admin());
+      allow create: if logado() && email == emailDe()
+                       && request.auth.token.email_verified == true
+                       && request.resource.data.keys().hasOnly(['email', 'nome', 'cargo', 'areaId', 'areaNome', 'vinculo', 'obraId', 'obraNome', 'criadoEm', 'status'])
+                       && request.resource.data.get('vinculo', 'sede') in ['sede', 'obra']
+                       && request.resource.data.email == emailDe()
+                       && request.resource.data.status == 'pendente'
+                       && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 120
+                       && request.resource.data.cargo is string && request.resource.data.cargo.size() <= 120
+                       && request.resource.data.areaNome is string && request.resource.data.areaNome.size() <= 120;
+      allow update, delete: if admin();
+    }
+
+    // ---------- lista pública: só os NOMES das áreas, para o formulário de cadastro ----------
+    match /publico/{painel} {
+      allow read: if true;
+      allow write: if editor() && request.resource.data.keys().hasOnly(['areas', 'obras', 'atualizadoEm'])
+                      && request.resource.data.areas is list && request.resource.data.areas.size() <= 300
+                      && request.resource.data.get('obras', []) is list && request.resource.data.get('obras', []).size() <= 300;
+    }
+
+    // ---------- painel ----------
+    match /paineis/{painel} {
+      allow read: if liberado();
+      allow create, update: if editor();
+      allow delete: if false;
+
+      // registro de alterações: só inclusão, sempre em nome de quem está logado
+      match /log/{id} {
+        allow read: if admin();
+        allow create: if editor() && request.resource.data.autor == emailDe();
+        allow update, delete: if false;
+      }
+
+      // dados: áreas, pessoas, ações, reportes
+      match /{colecao}/{id} {
+        allow read: if liberado() || (colecao == 'obras' && minhaObra(id));
+        allow create: if editor() && colecaoDados(colecao) && request.resource.data.id == id;
+        allow update: if editor() && colecaoDados(colecao) && request.resource.data.id == id
+                         && (admin() || naoRestaura());
+        allow delete: if admin() && colecaoDados(colecao);
+      }
+    }
+  }
+}
