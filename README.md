@@ -45,7 +45,7 @@ adicione `SEU-USUARIO.github.io`. **Sem isso o login não funciona no site publi
   Toda mudança na distribuição fica registrada no **histórico de reprogramação** da ação
   (data, quem mudou, motivo e meses alterados). O selo ↻ mostra quantas vezes a ação foi reprogramada.
 - **Reportar avanço** – avanço (0–100) e comentário por ação e mês. O histórico mostra quem reportou.
-- **Pessoas** – cadastro de áreas e de pessoas (nome, cargo e uma ou mais áreas).
+- **Cadastros** – áreas em árvore (cada área pode ter uma área mãe, ex.: Saúde dentro de SMS), obras (com período de início e fim) e a equipe da sede. Antes: cadastro de áreas e de pessoas (nome, cargo e uma ou mais áreas).
   Essas pessoas são as responsáveis pelas ações; não precisam ter login.
 - **Atribuição** – cada ação pode ter pessoas específicas e/ou áreas inteiras (botão *+ Atribuir*).
   Filtrar por área mostra as ações marcadas para a área ou para alguém dela;
@@ -61,6 +61,11 @@ e publique em outro repositório — cada um fica separado no mesmo projeto Fire
 
 **Sem Firebase:** se `apiKey` estiver como `COLE_AQUI`, o painel roda em *Modo local*
 (dados só no navegador, com dados de exemplo).
+
+## Segurança
+Veja o arquivo **SEGURANCA.md** (na pasta acima): lista de acessos com níveis (administrador, editor, leitor),
+lixeira, registro de alterações com desfazer, backup automático diário e proteção das contas.
+**Antes de publicar o novo `firestore.rules`, faça o passo 1 do SEGURANCA.md** (liberar você como administrador).
 
 ## Custo
 O plano gratuito do Firebase (Spark) cobre com folga o uso de uma equipe.

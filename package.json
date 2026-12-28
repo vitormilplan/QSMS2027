@@ -1,0 +1,9 @@
+{
+  "name": "backup-painel-milplan",
+  "private": true,
+  "type": "module",
+  "description": "Backup diário do Painel de Avanço (Firestore) para este repositório privado",
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}
