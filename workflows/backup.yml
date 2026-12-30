@@ -1,0 +1,35 @@
+name: Backup diário do painel
+
+on:
+  schedule:
+    - cron: '0 6 * * *'     # todo dia às 06:00 UTC = 03:00 em Brasília
+  workflow_dispatch:         # botão "Run workflow" para rodar na hora
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Baixar dados do Firestore
+        run: node backup.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Guardar o backup neste repositório
+        run: |
+          git config user.name "backup-automatico"
+          git config user.email "backup-automatico@users.noreply.github.com"
+          git add backups
+          git diff --cached --quiet || git commit -m "Backup $(date -u +%F)"
+          git push

@@ -51,10 +51,12 @@ adicione `SEU-USUARIO.github.io`. **Sem isso o login não funciona no site publi
   Filtrar por área mostra as ações marcadas para a área ou para alguém dela;
   filtrar por pessoa mostra as ações marcadas para ela ou para uma área dela.
 
-**Passar dados antigos para a nuvem:** antes de configurar o Firebase, use **Exportar** no painel antigo.
+**Passar dados antigos para a nuvem:** antes de configurar o Firebase, use **Backup** (antigo **Exportar**) no painel antigo.
 Depois de logado no painel novo, use **Importar** com esse arquivo.
 
-**Backup:** o botão **Exportar** baixa todos os dados em `.json` a qualquer momento.
+**Excel:** o botão **Excel** (no topo) baixa uma planilha com as abas Resumo, Ações, Mês a mês, Reportes, Reprogramações, Pessoas, Áreas e Obras. Com filtro ativo na visão geral, ele pergunta se exporta tudo ou só o filtrado.
+
+**Backup:** o botão **Backup** baixa todos os dados em `.json` (é o arquivo que o botão Importar aceita).
 
 **Mais de um painel:** no início do `index.html`, troque `PAINEL_ID` (ex.: `"qualidade"`, `"obras"`)
 e publique em outro repositório — cada um fica separado no mesmo projeto Firebase.

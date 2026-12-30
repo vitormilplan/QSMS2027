@@ -435,9 +435,10 @@ window.PAINEL_ID = "principal";
   .mo-g div{background:var(--bg);border-radius:12px;padding:12px 14px} .mo-g span{display:block;font-size:12px;color:var(--muted)} .mo-g b{font-size:15px;color:var(--navy)}
   /* quem é de obra só vê a própria obra */
   body:not(.obra) .tabs button[data-tab="minhaobra"]{display:none!important}
-  body.obra .tabs button:not([data-tab="minhaobra"]), body.obra #btnImp, body.obra .tools > .ib:first-of-type, body.obra .year, body.obra #titulo{display:none!important}
+  body.obra .tabs button:not([data-tab="minhaobra"]), body.obra #btnImp, body.obra #btnBackup, body.obra #btnExcel, body.obra .year, body.obra #titulo{display:none!important}
   @media (max-width:900px){ .obform,.obrow,.acform{grid-template-columns:1fr 1fr!important} .mo-g{grid-template-columns:1fr} }
 
+  .ib:disabled{opacity:.6;cursor:wait}
   .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:10px;font-weight:500;box-shadow:0 10px 30px rgba(0,48,85,.3);opacity:0;transition:.25s;pointer-events:none;z-index:50}
   .toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -470,8 +471,10 @@ window.PAINEL_ID = "principal";
       <input id="ano" type="number">
       <button onclick="mudaAno(1)" aria-label="Próximo ano">›</button>
     </div>
-    <button class="ib" onclick="exportar()" title="Baixar backup dos dados">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg><span class="lb">Exportar</span></button>
+    <button class="ib" id="btnExcel" onclick="menuExcel(this)" title="Baixar planilha do Excel com ações, previsto, realizado, reportes e cadastros">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Excel</span></button>
+    <button class="ib" id="btnBackup" onclick="exportar()" title="Baixar backup completo dos dados (.json), para guardar ou importar depois">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg><span class="lb">Backup</span></button>
     <button class="ib" id="btnImp" onclick="document.getElementById('imp').click()" title="Carregar dados de um arquivo (só administrador)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21V9m0 0l-4 4m4-4l4 4M4 7V5a2 2 0 012-2h12a2 2 0 012 2v2"/></svg><span class="lb">Importar</span></button>
     <input id="imp" type="file" accept=".json" hidden onchange="importar(event)">
@@ -1882,7 +1885,8 @@ function baixarBackup(prefixo){
   const d = {titulo:D.titulo, ano:D.ano, exportadoEm:new Date().toISOString(), exportadoPor:meuEmail(),
              setores:D.setores, pessoas:D.pessoas, acoes:D.acoes, reportes:D.reportes};
   const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
-  const quando = new Date().toISOString().slice(0,16).replace('T','_').replace(':','h');
+  const agoraL = new Date(Date.now() - new Date().getTimezoneOffset()*60000);
+  const quando = agoraL.toISOString().slice(0,16).replace('T','_').replace(':','h');
   const l=document.createElement('a'); l.href=URL.createObjectURL(b); l.download=`${prefixo||'backup'}-painel-milplan-${quando}.json`; l.click();
 }
 function exportar(){
@@ -2070,6 +2074,161 @@ function desfazer(i){
   if(ops.length) ps.push(DB.lote(ops, `Desfez: ${g.resumo}`));
   if(Object.keys(cfg).length) ps.push(DB.cfg(cfg));
   exec(Promise.all(ps).then(()=>{ REG=null; if(document.getElementById('admin').classList.contains('on')) carregarRegistro(); }), 'Alteração desfeita');
+}
+
+
+/* ---------- exportar para Excel ---------- */
+let exceljsP = null;
+function carregarExcelJS(){
+  if(window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  if(!exceljsP) exceljsP = new Promise((ok, falha)=>{
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = () => ok(window.ExcelJS);
+    sc.onerror = () => { exceljsP = null; falha(new Error('Não foi possível carregar o gerador de Excel. Verifique a internet e tente de novo.')); };
+    document.head.appendChild(sc);
+  });
+  return exceljsP;
+}
+// com filtro ativo na visão geral, pergunta se exporta tudo ou só o filtrado
+function menuExcel(btn){
+  derivar();
+  const AF = acoesFiltradas(), filtrado = F.setor.length || F.pessoa.length || F.acao.length;
+  if(!filtrado) return exportarExcel(false);
+  if(comboAberto && comboAberto.btn===btn){ fecharCombo(); return; }
+  const pop = document.getElementById('comboPop');
+  pop.innerHTML = `<div class="cl" style="padding:6px">
+    <div class="co" data-v="tudo"><span><b>Tudo</b> · ${S.acoes.length} ações</span></div>
+    <div class="co" data-v="filtro"><span><b>Só o filtrado na visão geral</b> · ${AF.length} ${AF.length===1?'ação':'ações'}</span></div></div>`;
+  pop.querySelector('.cl').onmousedown = e => { const o = e.target.closest('.co'); if(!o) return; e.preventDefault(); fecharCombo(); exportarExcel(o.dataset.v==='filtro'); };
+  posicionaPop(btn, pop); pop.style.width = '320px';
+  pop.style.left = Math.max(12, Math.min(btn.getBoundingClientRect().right - 320, innerWidth - 332)) + 'px';
+  pop.hidden = false; comboAberto = {btn};
+}
+async function exportarExcel(soFiltro){
+  const btn = document.getElementById('btnExcel'); btn.disabled = true;
+  toast('Gerando Excel…');
+  let ExcelJS;
+  try{ ExcelJS = await carregarExcelJS(); }catch(e){ btn.disabled = false; return toast(e.message); }
+  try{
+    derivar();
+    const AC = soFiltro ? acoesFiltradas() : S.acoes, ids = new Set(AC.map(a=>a.id));
+    const ref = mesRef(), m = Math.max(ref,0);
+    const NAVY = 'FF003055', RED = 'FFBA2117', GREEN = 'FF1E8A5F', GRAY = 'FF566E91', SOFT = 'FFE8EEF5';
+    const PCT = '0.0"%"', PP = '+0.0;-0.0;0', DT = 'dd/mm/yyyy hh:mm';
+    // o Excel não tem fuso: grava a hora local (Brasília) como está na tela
+    const dLocal = iso => { if(!iso) return null; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset()*60000); };
+    const nomesAreas = a => areasResp(a).map(x=>x.nome).join(', ');
+    const nomesPessoas = a => nomesResp(a).map(p=>p.nome).join(', ');
+    const caminho = id => cadeiaArea(id).map(i=>(setor(i)||{}).nome).filter(Boolean).reverse().join(' › ');
+    const situacao = a => { const rr = realizadoMes(a,m); return rr===null ? 'Sem reporte' : rr < previstoMes(a,m) ? 'Atrasada' : 'No prazo'; };
+    const filtroDesc = [F.setor.map(id=>(setor(id)||{}).nome).join(', ') && 'Áreas: '+F.setor.map(id=>(setor(id)||{}).nome).join(', '),
+      F.pessoa.length && 'Pessoas: '+F.pessoa.map(id=>(pessoa(id)||{}).nome).join(', '),
+      F.acao.length && 'Ações: '+F.acao.map(id=>(acao(id)||{}).nome).join(', ')].filter(Boolean).join(' · ');
+
+    const wb = new ExcelJS.Workbook(); wb.creator = 'Painel de Avanço MILPLAN'; wb.created = new Date();
+    const cabecalho = (row) => { row.font = {bold:true, color:{argb:'FFFFFFFF'}}; row.fill = {type:'pattern', pattern:'solid', fgColor:{argb:NAVY}};
+      row.alignment = {vertical:'middle', wrapText:true}; row.height = 30; };
+    function aba(nome, cols, linhas, xSplit){
+      const ws = wb.addWorksheet(nome, {views:[{state:'frozen', ySplit:1, xSplit:xSplit||0}],
+        pageSetup:{orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'1:1'}});
+      ws.columns = cols.map(c=>({header:c.h, key:c.k, width:c.w||14}));
+      linhas.forEach(l=>ws.addRow(l));
+      cols.forEach((c,ci)=>{
+        const col = ws.getColumn(ci+1);
+        col.eachCell((cell,rn)=>{ if(rn===1) return;
+          if(c.fmt) cell.numFmt = c.fmt;
+          if(c.wrap) cell.alignment = {wrapText:true, vertical:'top'};
+          if(c.div && typeof cell.value==='number') cell.font = {bold:true, color:{argb: cell.value<0 ? RED : GREEN}};
+          if(c.sit && cell.value) cell.font = {bold:true, color:{argb: cell.value==='Atrasada' ? RED : cell.value==='No prazo' ? GREEN : GRAY}};
+        });
+      });
+      cabecalho(ws.getRow(1));
+      if(linhas.length) ws.autoFilter = {from:{row:1, column:1}, to:{row:1, column:cols.length}};
+      return ws;
+    }
+
+    // ---- Resumo ----
+    const prevM = i => AC.length ? r1(media(AC.map(a=>previstoMes(a,i)))) : 0;
+    const realM = i => AC.length ? r1(media(AC.map(a=>realizadoMes(a,i)??0))) : 0;
+    const rs = wb.addWorksheet('Resumo');
+    rs.columns = [{width:30},{width:16},{width:16},{width:18}];
+    rs.addRow([S.titulo]).font = {bold:true, size:16, color:{argb:NAVY}};
+    rs.addRow([`Ano ${S.ano} · gerado em ${dataHora(new Date().toISOString())}${MODO_FB?' por '+meuEmail():''}`]).font = {color:{argb:GRAY}};
+    rs.addRow([soFiltro ? 'Filtro da visão geral: '+filtroDesc : 'Todas as ações']).font = {italic:true, color:{argb:GRAY}};
+    rs.addRow([]);
+    const atras = ref>=0 ? AC.filter(a=>(realizadoMes(a,ref)??0) < previstoMes(a,ref)).length : 0;
+    const kp = [['Mês de referência', ref>=0 ? `${MESES[ref]}/${S.ano}` : '—'], ['Previsto (média)', ref>=0?prevM(ref):0, PCT], ['Realizado (média)', ref>=0?realM(ref):0, PCT],
+      ['Divergência (p.p.)', ref>=0 ? r1(realM(ref)-prevM(ref)) : 0, PP], ['Ações', AC.length], ['Ações atrasadas', atras]];
+    kp.forEach(([k,v,f])=>{ const r = rs.addRow([k,v]); r.getCell(1).font = {bold:true, color:{argb:GRAY}}; r.getCell(2).font = {bold:true, size:12, color:{argb:NAVY}}; if(f) r.getCell(2).numFmt = f;
+      if(k.startsWith('Diverg') && typeof v==='number') r.getCell(2).font = {bold:true, size:12, color:{argb: v<0?RED:GREEN}}; });
+    rs.addRow([]);
+    cabecalho(rs.addRow(['Mês', 'Previsto (%)', 'Realizado (%)', 'Divergência (p.p.)']));
+    MESES.forEach((mm,i)=>{ const re = i<=ref ? realM(i) : null, pv = prevM(i);
+      const r = rs.addRow([mm, pv, re, re===null ? null : r1(re-pv)]);
+      r.getCell(2).numFmt = PCT; r.getCell(3).numFmt = PCT; r.getCell(4).numFmt = PP;
+      if(re!==null) r.getCell(4).font = {bold:true, color:{argb: re-pv<0?RED:GREEN}};
+      if(i%2) r.fill = {type:'pattern', pattern:'solid', fgColor:{argb:SOFT}}; });
+
+    // ---- Ações (uma linha por ação) ----
+    const lr = ref>=0 ? MESES[ref] : '—';
+    aba('Ações', [
+      {h:'Ação', k:'nome', w:48, wrap:true}, {h:'Áreas', k:'areas', w:22, wrap:true}, {h:'Responsáveis', k:'resp', w:26, wrap:true},
+      ...MESES.map((mm,i)=>({h:'Prev. '+mm, k:'p'+i, w:9, fmt:PCT})),
+      {h:`Previsto (${lr})`, k:'pv', w:13, fmt:PCT}, {h:`Realizado (${lr})`, k:'re', w:13, fmt:PCT}, {h:'Divergência (p.p.)', k:'dv', w:13, fmt:PP, div:true},
+      {h:'Situação', k:'sit', w:13, sit:true}, {h:'Reprogramações', k:'nr', w:15}, {h:'Último comentário', k:'com', w:46, wrap:true}, {h:'Mês do comentário', k:'cm', w:12}
+    ], AC.map(a=>{ const o = {nome:a.nome, areas:nomesAreas(a), resp:nomesPessoas(a)}; const cv = curva(a);
+      cv.forEach((v,i)=>o['p'+i]=v);
+      const re = realizadoMes(a,m), c = ultimoComentario(a);
+      return {...o, pv:previstoMes(a,m), re:re, dv: re===null ? null : r1(re-previstoMes(a,m)), sit:situacao(a), nr:nReprog(a), com:c?c.comentario:'', cm:c?MESES[c.mes]:''};
+    }), 1);
+
+    // ---- Mês a mês (formato bom para tabela dinâmica) ----
+    const linhasMes = [];
+    AC.forEach(a=>{ const cv = curva(a), ic = incs(cv);
+      MESES.forEach((mm,i)=>{ const re = i<=ref ? realizadoMes(a,i) : null, rep = S.reportes.find(r=>r.acaoId===a.id && r.mes===i);
+        linhasMes.push({nome:a.nome, areas:nomesAreas(a), resp:nomesPessoas(a), mes:mm, n:i+1, pa:cv[i], pm:ic[i], ra:re, dv: re===null?null:r1(re-cv[i]), rep: rep?'Sim':'Não', com: rep&&rep.comentario||''}); }); });
+    aba('Mês a mês', [
+      {h:'Ação', k:'nome', w:44, wrap:true}, {h:'Áreas', k:'areas', w:20}, {h:'Responsáveis', k:'resp', w:24}, {h:'Mês', k:'mes', w:7}, {h:'Nº do mês', k:'n', w:9},
+      {h:'Previsto acumulado', k:'pa', w:12, fmt:PCT}, {h:'Previsto no mês', k:'pm', w:11, fmt:PCT}, {h:'Realizado acumulado', k:'ra', w:12, fmt:PCT},
+      {h:'Divergência (p.p.)', k:'dv', w:12, fmt:PP, div:true}, {h:'Reportado no mês', k:'rep', w:11}, {h:'Comentário do mês', k:'com', w:46, wrap:true}
+    ], linhasMes, 1);
+
+    // ---- Reportes ----
+    const reps = S.reportes.filter(r=>ids.has(r.acaoId)).sort((x,y)=>{ const ax=acao(x.acaoId).nome, ay=acao(y.acaoId).nome; return ax.localeCompare(ay,'pt-BR') || x.mes-y.mes; });
+    aba('Reportes', [
+      {h:'Ação', k:'nome', w:44, wrap:true}, {h:'Mês', k:'mes', w:7}, {h:'Avanço (%)', k:'v', w:11, fmt:PCT}, {h:'Previsto no mês (%)', k:'p', w:12, fmt:PCT},
+      {h:'Divergência (p.p.)', k:'dv', w:12, fmt:PP, div:true}, {h:'Comentário', k:'com', w:50, wrap:true}, {h:'Reportado por', k:'au', w:24}, {h:'Data do reporte', k:'dt', w:17, fmt:DT}
+    ], reps.map(r=>{ const a = acao(r.acaoId), p = previstoMes(a,r.mes);
+      return {nome:a.nome, mes:MESES[r.mes], v:r.valor, p, dv:r1(r.valor-p), com:r.comentario||'', au:r.autor||'', dt: dLocal(r.data)}; }), 1);
+
+    // ---- Reprogramações ----
+    const reprogs = [];
+    AC.forEach(a=>(a.historico||[]).forEach(h=>{ const ai = incs(h.antes||Array(12).fill(0)), di = incs(h.depois||Array(12).fill(0));
+      const mud = MESES.map((mm,i)=> ai[i]!==di[i] ? `${mm} ${fmt(ai[i])} → ${fmt(di[i])}` : '').filter(Boolean).join('; ');
+      reprogs.push({nome:a.nome, dt:dLocal(h.data), tipo:h.tipo==='inicial'?'Lançamento inicial':'Reprogramação', au:h.autor||'', mot:h.motivo||'', mud}); }));
+    reprogs.sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR') || x.dt-y.dt);
+    aba('Reprogramações', [
+      {h:'Ação', k:'nome', w:44, wrap:true}, {h:'Data', k:'dt', w:17, fmt:DT}, {h:'Tipo', k:'tipo', w:18}, {h:'Por', k:'au', w:24},
+      {h:'Motivo', k:'mot', w:40, wrap:true}, {h:'Meses alterados (avanço do mês: antes → depois)', k:'mud', w:60, wrap:true}
+    ], reprogs, 1);
+
+    // ---- Cadastros ----
+    aba('Pessoas', [{h:'Nome', k:'n', w:30}, {h:'Cargo', k:'c', w:30}, {h:'Áreas', k:'a', w:34, wrap:true}, {h:'Ações (envolvida)', k:'q', w:14}],
+      S.pessoas.map(p=>({n:p.nome, c:p.cargo||'', a:(p.setorIds||[]).map(id=>(setor(id)||{}).nome).filter(Boolean).join(', '), q:acoesDaPessoa(p.id).length})));
+    aba('Áreas', [{h:'Área', k:'n', w:28}, {h:'Área mãe', k:'m', w:24}, {h:'Caminho', k:'c', w:44}, {h:'Pessoas', k:'p', w:10}, {h:'Ações atribuídas à área', k:'q', w:14}],
+      arvore(S.setores).map(({x})=>({n:x.nome, m:x.paiId ? (setor(x.paiId)||{}).nome||'' : '', c:caminho(x.id), p:pessoasDoSetor(x.id).length, q:S.acoes.filter(a=>(a.setorIds||[]).includes(x.id)).length})));
+    if(S.obras.length) aba('Obras', [{h:'Obra', k:'n', w:32}, {h:'Código', k:'c', w:14}, {h:'Início', k:'i', w:10}, {h:'Fim', k:'f', w:10}],
+      S.obras.map(o=>({n:o.nome, c:o.codigo||'', i:MESES[o.inicio??0], f:MESES[o.fim??11]})));
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const l = document.createElement('a'); l.href = URL.createObjectURL(blob);
+    l.download = `painel-milplan-${S.ano}${soFiltro?'-filtrado':''}-exportado-${new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}.xlsx`; l.click();
+    setTimeout(()=>URL.revokeObjectURL(l.href), 5000);
+    toast('Excel baixado');
+  }catch(e){ console.error(e); toast('Erro ao gerar o Excel: '+(e.message||e)); }
+  btn.disabled = false;
 }
 
 /* ---------- eventos ---------- */
