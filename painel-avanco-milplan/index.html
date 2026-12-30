@@ -346,6 +346,15 @@ window.PAINEL_ID = "principal";
   #comboPop .co.hl{background:var(--bg)}
   #comboPop .co.sel{color:var(--navy);font-weight:600;background:var(--navy-soft)}
   #comboPop .co.todas{color:var(--steel)}
+  #comboPop .co.mc{display:flex;gap:10px;align-items:flex-start}
+  #comboPop .ck{flex-shrink:0;width:16px;height:16px;border:1.6px solid var(--steel-2);border-radius:4px;margin-top:2px;background:#fff;display:flex;align-items:center;justify-content:center}
+  #comboPop .co.on .ck{background:var(--navy);border-color:var(--navy)}
+  #comboPop .co.on .ck::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+  #comboPop .co.on{color:var(--navy);font-weight:600}
+  #comboPop .cf{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-top:1px solid var(--line);background:#FAFBFD}
+  #comboPop .cf .btn{height:32px;padding:0 14px}
+  #comboPop .cf small{color:var(--muted);font-size:12px}
+  .filters.inline{box-shadow:none;padding:0;margin:0 0 14px;background:transparent}
   #comboPop .vazio{padding:14px;color:var(--muted);font-size:13px;text-align:center}
 
   /* papéis */
@@ -496,8 +505,8 @@ window.PAINEL_ID = "principal";
   <section id="geral" class="on">
     <div class="filters">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-      <div class="fl"><span>Área</span><select id="fltSetor" class="select"></select></div>
-      <div class="fl"><span>Pessoa</span><select id="fltPessoa" class="select"></select></div>
+      <div class="fl"><span>Área</span><div class="combo" id="fltSetor"></div></div>
+      <div class="fl"><span>Pessoa</span><div class="combo" id="fltPessoa"></div></div>
       <div class="fl acao"><span>Ação</span><div class="combo" id="fltAcao"></div></div>
       <button class="linkbtn" id="fltLimpar" onclick="limparFiltros()" hidden>Limpar filtros</button>
       <div class="ctx" id="fltCtx"></div>
@@ -542,12 +551,26 @@ window.PAINEL_ID = "principal";
         <div><h2>Ações e % previsto por mês</h2><p class="sub">Valores em % acumulado (embaixo, o avanço do mês). Clique no lápis ou na linha para editar o lançamento — mudanças ficam no histórico de reprogramação.</p></div>
         <button class="btn" onclick="novaAcao()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nova ação</button>
       </div>
+      <div class="filters inline">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+        <div class="fl"><span>Área</span><div class="combo" id="fpSetor"></div></div>
+        <div class="fl"><span>Pessoa</span><div class="combo" id="fpPessoa"></div></div>
+        <button class="linkbtn" id="fpLimpar" onclick="FP.setor=[];FP.pessoa=[];render()" hidden>Limpar filtros</button>
+        <div class="ctx" id="fpCtx"></div>
+      </div>
       <div class="scroll"><table class="plan" id="tbPlan"></table></div>
     </div>
   </section>
 
   <!-- ============ REALIZADO ============ -->
   <section id="realizado">
+    <div class="filters">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+      <div class="fl"><span>Área</span><div class="combo" id="frSetor"></div></div>
+      <div class="fl"><span>Pessoa</span><div class="combo" id="frPessoa"></div></div>
+      <button class="linkbtn" id="frLimpar" onclick="FR.setor=[];FR.pessoa=[];render()" hidden>Limpar filtros</button>
+      <div class="ctx" id="frCtx"></div>
+    </div>
     <div class="rep">
       <div class="card">
         <div class="card-h"><div><h2>Novo reporte</h2><p class="sub">Avanço acumulado da ação no mês (0–100)</p></div></div>
@@ -781,7 +804,8 @@ function derivar(){
 }
 derivar();
 let mesSel = null;
-const F = {setor:'', pessoa:'', acao:''};
+// filtros com várias escolhas: F = visão geral, FP = ações e previsto, FR = reportar avanço
+const F = {setor:[], pessoa:[], acao:[]}, FP = {setor:[], pessoa:[]}, FR = {setor:[], pessoa:[]};
 function persistLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){} }
 
 /* ---------- papéis: admin (tudo), editor (cadastra e edita), leitor (só vê) ---------- */
@@ -1240,9 +1264,26 @@ const opcoesArvore = (lista, sel, excluir) => arvore(lista).filter(({x})=>!(excl
 // ação pertence à área se a área foi marcada OU se alguém da área foi marcado
 const acaoNoSetor = (a,sid) => { const ids = descendentes(sid);
   return (a.setorIds||[]).some(i=>ids.has(i)) || a.respIds.some(pid=>(pessoa(pid)?.setorIds||[]).some(i=>ids.has(i))); };
-const pessoasVisiveis = () => { if(!F.setor) return S.pessoas; const ids = descendentes(F.setor); return S.pessoas.filter(p=>(p.setorIds||[]).some(i=>ids.has(i))); };
-function acoesBase(){ return S.acoes.filter(a=> (!F.setor || acaoNoSetor(a,F.setor)) && (!F.pessoa || envolvePessoa(a,F.pessoa))); }
-function acoesFiltradas(){ return acoesBase().filter(a=> !F.acao || a.id===F.acao); }
+// dentro de um filtro vale "qualquer um" (OU); entre filtros diferentes vale "todos" (E)
+function pessoasDasAreas(setores){
+  if(!setores || !setores.length) return S.pessoas;
+  const u = new Set(); setores.forEach(sid=>descendentes(sid).forEach(i=>u.add(i)));
+  return S.pessoas.filter(p=>(p.setorIds||[]).some(i=>u.has(i)));
+}
+function filtraAcoes(f){
+  const sel = k => f[k] && f[k].length ? f[k] : null, st = sel('setor'), ps = sel('pessoa'), ac = sel('acao');
+  return S.acoes.filter(a=> (!st || st.some(sid=>acaoNoSetor(a,sid))) && (!ps || ps.some(pid=>envolvePessoa(a,pid))) && (!ac || ac.includes(a.id)));
+}
+const pessoasVisiveis = () => pessoasDasAreas(F.setor);
+function acoesBase(){ return filtraAcoes({setor:F.setor, pessoa:F.pessoa}); }
+function acoesFiltradas(){ return filtraAcoes(F); }
+// limpa escolhas que deixaram de existir (área excluída, pessoa fora da área escolhida…)
+function podaFiltro(f, comAcao){
+  f.setor = f.setor.filter(id=>setor(id));
+  const pv = pessoasDasAreas(f.setor); f.pessoa = f.pessoa.filter(id=>pv.some(p=>p.id===id));
+  if(comAcao){ const base = filtraAcoes({setor:f.setor, pessoa:f.pessoa}); f.acao = f.acao.filter(id=>base.some(a=>a.id===id)); }
+}
+const descFiltro = (ids, nome, plural) => !ids.length ? '' : ids.length===1 ? nome(ids[0]) : `${ids.length} ${plural}`;
 const nReprog = a => (a.historico||[]).filter(h=>h.tipo==='reprogramacao').length;
 const curva = a => MESES.map((_,i)=>previstoMes(a,i));
 const incs = cum => cum.map((v,i)=> r1(v - (i ? cum[i-1] : 0)));
@@ -1377,27 +1418,78 @@ function abrirCombo(btn, cfg){
   const sel = lista.querySelector('.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
   q.focus();
 }
+const multis = {};
+function criaMulti(id, cfg){
+  const root = document.getElementById(id);
+  root.innerHTML = '<button type="button" class="select combo-btn"></button>';
+  const btn = root.firstChild;
+  btn.onclick = () => abrirMulti(btn, cfg);
+  btn.onkeydown = e => { if(e.key==='ArrowDown'||e.key==='Enter'||e.key===' '){ e.preventDefault(); abrirMulti(btn,cfg); } };
+  multis[id] = { atualiza(){
+    const sel = cfg.get(), its = cfg.items(), nomes = sel.map(v=>(its.find(x=>x.v===v)||{}).t).filter(Boolean);
+    btn.textContent = !nomes.length ? cfg.todos() : nomes.length===1 ? nomes[0] : `${nomes[0]} +${nomes.length-1}`;
+    btn.title = nomes.join(' · '); btn.classList.toggle('active', nomes.length>0);
+  }};
+}
+function posicionaPop(btn, pop){
+  const r = btn.getBoundingClientRect(), mg = 12;
+  const w = Math.min(Math.max(r.width, 360), innerWidth - mg*2);
+  const left = Math.max(mg, Math.min(r.left, innerWidth - w - mg));
+  const baixo = innerHeight - r.bottom - mg, cima = r.top - mg;
+  pop.style.width = w+'px'; pop.style.left = left+'px';
+  if(baixo >= 260 || baixo >= cima){ pop.style.top = (r.bottom+6)+'px'; pop.style.bottom = ''; pop.style.maxHeight = Math.min(460, baixo-6)+'px'; }
+  else { pop.style.bottom = (innerHeight - r.top + 6)+'px'; pop.style.top = ''; pop.style.maxHeight = Math.min(460, cima-6)+'px'; }
+}
+function abrirMulti(btn, cfg){
+  if(comboAberto && comboAberto.btn===btn){ fecharCombo(); return; }
+  const pop = document.getElementById('comboPop');
+  pop.innerHTML = `<input class="cq" placeholder="${esc(cfg.busca)}" aria-label="${esc(cfg.busca)}"><div class="cl" role="listbox" aria-multiselectable="true"></div>
+    <div class="cf"><button type="button" class="linkbtn" data-a="limpar">Limpar</button><small></small><button type="button" class="btn" data-a="ok">Pronto</button></div>`;
+  const q = pop.querySelector('.cq'), lista = pop.querySelector('.cl'), info = pop.querySelector('.cf small');
+  let hl = -1, vis = [];
+  const desenha = () => {
+    const termo = norm(q.value.trim()), sel = new Set(cfg.get());
+    vis = cfg.items().filter(x => !termo || norm(x.t).includes(termo));
+    lista.innerHTML = vis.length ? vis.map((x,i)=>`<div class="co mc${sel.has(x.v)?' on':''}${i===hl?' hl':''}" role="option" aria-selected="${sel.has(x.v)}" data-i="${i}" title="${esc(x.t)}"
+        style="padding-left:${10+(x.nivel||0)*18}px"><i class="ck"></i><span>${esc(x.t)}</span></div>`).join('')
+      : '<div class="vazio">Nada encontrado</div>';
+    info.textContent = sel.size ? `${sel.size} ${sel.size===1?'selecionado':'selecionados'}` : '';
+  };
+  const alterna = i => { const x = vis[i]; if(!x) return; const sel = new Set(cfg.get()); sel.has(x.v) ? sel.delete(x.v) : sel.add(x.v); cfg.set([...sel]); desenha(); };
+  lista.onmousedown = e => { const o = e.target.closest('.co'); if(o){ e.preventDefault(); hl = +o.dataset.i; alterna(hl); } };
+  pop.querySelector('.cf').onmousedown = e => { const a = e.target.closest('[data-a]'); if(!a) return; e.preventDefault();
+    if(a.dataset.a==='limpar'){ cfg.set([]); desenha(); } else { fecharCombo(); btn.focus(); } };
+  q.oninput = () => { hl = 0; desenha(); };
+  q.onkeydown = e => {
+    if(e.key==='ArrowDown'){ e.preventDefault(); hl = Math.min(hl+1, vis.length-1); desenha(); lista.querySelector('.hl')?.scrollIntoView({block:'nearest'}); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); hl = Math.max(hl-1, 0); desenha(); lista.querySelector('.hl')?.scrollIntoView({block:'nearest'}); }
+    else if(e.key==='Enter'){ e.preventDefault(); alterna(hl<0?0:hl); }
+    else if(e.key==='Escape'){ e.preventDefault(); fecharCombo(); btn.focus(); }
+  };
+  posicionaPop(btn, pop);
+  pop.hidden = false; comboAberto = {btn};
+  desenha(); q.focus();
+}
 function fecharCombo(){ document.getElementById('comboPop').hidden = true; comboAberto = null; }
-document.addEventListener('mousedown', e => { if(comboAberto && !e.target.closest('#comboPop') && e.target!==comboAberto.btn) fecharCombo(); });
+document.addEventListener('mousedown', e => {
+  // e.target desconectado = item da lista que acabou de ser redesenhado (clique foi dentro dela)
+  if(comboAberto && e.target.isConnected && !e.target.closest('#comboPop') && e.target!==comboAberto.btn) fecharCombo();
+});
 window.addEventListener('resize', () => comboAberto && fecharCombo());
-window.addEventListener('scroll', e => { if(comboAberto && !(e.target.closest && e.target.closest('#comboPop'))) fecharCombo(); }, true);
+// fecha a lista só quando a página (ou um bloco que contém o botão) rola de verdade
+window.addEventListener('scroll', e => {
+  if(!comboAberto) return;
+  const t = e.target;
+  if(t===document || t===document.documentElement || (t.contains && t!==document.getElementById('comboPop') && t.contains(comboAberto.btn))) fecharCombo();
+}, true);
 
 /* ---------- filtros ---------- */
 function renderFiltros(){
-  if(F.setor && !setor(F.setor)) F.setor='';
-  const pv = pessoasVisiveis();
-  if(F.pessoa && !pv.some(p=>p.id===F.pessoa)) F.pessoa='';
-  const base = acoesBase();
-  if(F.acao && !base.some(a=>a.id===F.acao)) F.acao='';
-  const ss=document.getElementById('fltSetor'), sp=document.getElementById('fltPessoa');
-  ss.innerHTML = '<option value="">Todas as áreas</option>' + opcoesArvore(S.setores, F.setor);
-  sp.innerHTML = `<option value="">Todas as pessoas${F.setor?' da área':''}</option>` + pv.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('');
-  ss.value=F.setor; sp.value=F.pessoa;
-  ss.classList.toggle('active',!!F.setor); sp.classList.toggle('active',!!F.pessoa);
-  combos.fltAcao.atualiza();
-  document.getElementById('fltLimpar').hidden = !(F.setor||F.pessoa||F.acao);
+  podaFiltro(F, true);
+  ['fltSetor','fltPessoa','fltAcao'].forEach(id=>multis[id].atualiza());
+  document.getElementById('fltLimpar').hidden = !(F.setor.length||F.pessoa.length||F.acao.length);
 }
-function limparFiltros(){ F.setor=''; F.pessoa=''; F.acao=''; render(); }
+function limparFiltros(){ F.setor=[]; F.pessoa=[]; F.acao=[]; render(); }
 
 /* ---------- render ---------- */
 function render(){
@@ -1414,7 +1506,8 @@ function render(){
 
   renderFiltros();
   const AF = acoesFiltradas();
-  const filtroTxt = [F.setor && setor(F.setor).nome, F.pessoa && pessoa(F.pessoa).nome, F.acao && S.acoes.find(a=>a.id===F.acao).nome].filter(Boolean).join(' · ');
+  const filtroTxt = [descFiltro(F.setor, id=>setor(id).nome, 'áreas'), descFiltro(F.pessoa, id=>pessoa(id).nome, 'pessoas'),
+    descFiltro(F.acao, id=>S.acoes.find(a=>a.id===id).nome, 'ações')].filter(Boolean).join(' · ');
   document.getElementById('fltCtx').textContent = `${AF.length} de ${S.acoes.length} ações no filtro`;
 
   // KPIs
@@ -1437,23 +1530,23 @@ function render(){
     MESES.map((_,i)=> i<=ref && AF.length ? r1(media(AF.map(a=>realizadoMes(a,i)??0))) : null)
   ));
 
-  // Barras por ação (filtradas por pessoa; ação selecionada fica destacada)
-  const BA = acoesBase();
+  // Barras por ação: só as ações do filtro
+  const BA = AF;
   document.getElementById('subAcoes').textContent = (ref>=0 ? `Posição em ${MESES[ref]}/${S.ano}` : 'Sem reportes ainda') + ' · clique numa barra para filtrar';
   desenhar('chAcoes', barCfg(
     BA.map(a=>a.nome), BA.map(a=>previstoMes(a,m)), BA.map(a=>realizadoMes(a,m)??0),
-    i=>{ F.acao = F.acao===BA[i].id ? '' : BA[i].id; render(); },
-    F.acao ? BA.findIndex(a=>a.id===F.acao) : null
+    i=>{ const id = BA[i].id; F.acao = (F.acao.length===1 && F.acao[0]===id) ? [] : [id]; render(); },
+    null
   ));
 
-  // Barras por pessoa (média das ações de cada pessoa dentro do filtro de ação)
-  const BP = pessoasVisiveis().filter(p=>acoesDaPessoa(p.id).some(a=>!F.acao || a.id===F.acao));
-  const acoesP = p => acoesDaPessoa(p.id).filter(a=>!F.acao || a.id===F.acao);
+  // Barras por pessoa: média das ações filtradas em que cada pessoa está envolvida
+  const acoesP = p => AF.filter(a=>envolvePessoa(a,p.id));
+  const BP = pessoasVisiveis().filter(p=>(!F.pessoa.length || F.pessoa.includes(p.id)) && acoesP(p).length);
   document.getElementById('subPessoas').textContent = 'Média das ações de cada pessoa · clique para filtrar';
   desenhar('chPessoas', barCfg(
     BP.map(p=>p.nome), BP.map(p=>r1(media(acoesP(p).map(a=>previstoMes(a,m))))), BP.map(p=>r1(media(acoesP(p).map(a=>realizadoMes(a,m)??0)))),
-    i=>{ F.pessoa = F.pessoa===BP[i].id ? '' : BP[i].id; render(); },
-    F.pessoa ? BP.findIndex(p=>p.id===F.pessoa) : null
+    i=>{ const id = BP[i].id; F.pessoa = (F.pessoa.length===1 && F.pessoa[0]===id) ? [] : [id]; render(); },
+    null
   ));
 
   // Tabela status (filtrada)
@@ -1473,10 +1566,14 @@ function render(){
         <td class="comment">${c?`<b>${MESES[c.mes]}</b> · ${esc(c.comentario)}`:'—'}</td></tr>`;
     }).join('') : '<tr><td colspan="6" class="empty">Nenhuma ação neste filtro.</td></tr>') + '</tbody>';
 
-  // Planejamento (somente leitura; edição pelo lápis)
+  // Planejamento (somente leitura; edição pelo lápis), com filtro de área e pessoa
+  podaFiltro(FP); multis.fpSetor.atualiza(); multis.fpPessoa.atualiza();
+  const PA = filtraAcoes(FP), fpOn = FP.setor.length || FP.pessoa.length;
+  document.getElementById('fpLimpar').hidden = !fpOn;
+  document.getElementById('fpCtx').textContent = fpOn ? `${PA.length} de ${S.acoes.length} ações` : `${S.acoes.length} ações`;
   document.getElementById('tbPlan').innerHTML = `
     <thead><tr><th>Ação</th><th>Responsáveis</th>${MESES.map(x=>`<th class="num">${x}</th>`).join('')}<th></th></tr></thead><tbody>` +
-    S.acoes.map(a=>{
+    PA.map(a=>{
       const cv = curva(a), ic = incs(cv), nr = nReprog(a);
       return `<tr>
       <td><div class="aname"><button class="pen" title="Editar lançamento e ver histórico" onclick="abrirLancamento('${a.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
@@ -1486,7 +1583,7 @@ function render(){
       ${cv.map((v,i)=>`<td><div class="rcell" style="background:rgba(0,48,85,${(v/100*.16).toFixed(3)})" title="${MESES[i]}: ${fmt(v)}% acumulado (+${fmt(ic[i])} no mês)" onclick="abrirLancamento('${a.id}')">
           <b>${fmt(v)}</b><small>${ic[i]?'+'+fmt(ic[i]):''}</small></div></td>`).join('')}
       <td><button class="x" title="Excluir ação" onclick="delAcao('${a.id}')">${ICON_X}</button></td></tr>`; }).join('') +
-    (S.acoes.length ? '' : '<tr><td colspan="15" class="empty">Nenhuma ação ainda. Clique em “Nova ação”.</td></tr>') + '</tbody>';
+    (PA.length ? '' : `<tr><td colspan="15" class="empty">${S.acoes.length ? 'Nenhuma ação com esse filtro.' : 'Nenhuma ação ainda. Clique em “Nova ação”.'}</td></tr>`) + '</tbody>';
 
   // Setores
   document.getElementById('sPai').innerHTML = '<option value="">área principal</option>' + opcoesArvore(S.setores, document.getElementById('sPai').value);
@@ -1528,15 +1625,20 @@ function render(){
     </div>`; }).join('') : '<div class="empty">Nenhuma pessoa cadastrada ainda.</div>';
 
   // Form reporte
-  const fA = document.getElementById('fAcao');
-  if(!S.acoes.some(a=>a.id===fA.value)) fA.value = S.acoes[0] ? S.acoes[0].id : '';
+  podaFiltro(FR); multis.frSetor.atualiza(); multis.frPessoa.atualiza();
+  const RA = filtraAcoes(FR), frOn = FR.setor.length || FR.pessoa.length, idsRA = new Set(RA.map(a=>a.id));
+  document.getElementById('frLimpar').hidden = !frOn;
+  document.getElementById('frCtx').textContent = frOn ? `${RA.length} de ${S.acoes.length} ações` : `${S.acoes.length} ações`;
+  const fA = document.getElementById('fAcao'), antesA = fA.value;
+  if(!RA.some(a=>a.id===fA.value)) fA.value = RA[0] ? RA[0].id : '';
   combos.fAcaoCb.atualiza();
+  if(fA.value!==antesA){ setTimeout(()=>{ presetValor(); atualizaHint(); },0); }
   if(mesSel===null){ const h=new Date(); mesSel = h.getFullYear()===S.ano ? h.getMonth() : Math.min(ref+1,11); if(mesSel<0) mesSel=0; }
   renderMeses(); atualizaHint();
 
   // Histórico
-  const hist = [...S.reportes].sort((x,y)=> y.mes-x.mes || y.data.localeCompare(x.data));
-  document.getElementById('subHist').textContent = `${hist.length} reporte${hist.length===1?'':'s'}`;
+  const hist = S.reportes.filter(r=>idsRA.has(r.acaoId)).sort((x,y)=> y.mes-x.mes || y.data.localeCompare(x.data));
+  document.getElementById('subHist').textContent = `${hist.length} reporte${hist.length===1?'':'s'}${frOn?' das ações filtradas':''}`;
   document.getElementById('feed').innerHTML = hist.length ? hist.map(r=>{
     const a=S.acoes.find(x=>x.id===r.acaoId); if(!a) return '';
     const p=previstoMes(a,r.mes), late=r.valor<p;
@@ -1659,7 +1761,7 @@ function delObra(id){
 function delSetor(id){
   const ps = pessoasDoSetor(id);
   if(!confirm((ps.length ? `${ps.length} pessoa(s) estão nesta área. ` : '') + 'Enviar a área para a lixeira? Ela deixa de aparecer nas pessoas e ações; o administrador pode restaurar.')) return;
-  if(F.setor===id) F.setor='';
+  F.setor = F.setor.filter(x=>x!==id);
   exec(DB.put('setores', marcaExcluido(setor(id))), 'Área enviada para a lixeira');
 }
 
@@ -1760,10 +1862,10 @@ function editPessoa(id,k,v){ const p=pessoa(id); v=v.trim(); if(k==='nome'&&!v) 
 function delPessoa(id){
   const as = acoesDiretas(id);
   if(!confirm((as.length ? `Esta pessoa está em ${as.length} ação(ões). ` : '') + 'Enviar a pessoa para a lixeira? Ela deixa de aparecer nas ações; o administrador pode restaurar.')) return;
-  if(F.pessoa===id) F.pessoa='';
+  F.pessoa = F.pessoa.filter(x=>x!==id);
   exec(DB.put('pessoas', marcaExcluido(pessoa(id))), 'Pessoa enviada para a lixeira');
 }
-function verPessoa(id){ F.setor=''; F.pessoa=id; F.acao=''; irPara('geral'); render(); }
+function verPessoa(id){ F.setor=[]; F.pessoa=[id]; F.acao=[]; irPara('geral'); render(); }
 
 function salvarReporte(){
   const acaoId=document.getElementById('fAcao').value, valor=document.getElementById('fValor').value, comentario=document.getElementById('fCom').value.trim();
@@ -1800,7 +1902,7 @@ function importar(e){
     const ops = [];
     COLS.forEach(c=> D[c].forEach(x=>{ if(!novos.has(c+'/'+x.id)) ops.push({tipo:'del',col:c,id:x.id}); }));
     COLS.forEach(c=> (d[c]||[]).forEach(x=>ops.push({tipo:'put',col:c,obj:x})));
-    mesSel=null; F.setor=''; F.pessoa=''; F.acao='';
+    mesSel=null; F.setor=[]; F.pessoa=[]; F.acao=[];
     exec(DB.lote(ops, `Importou dados de arquivo (${n} registros, substituiu tudo)`).then(()=>DB.cfg({titulo:d.titulo||D.titulo, ano:d.ano||D.ano}, true)), 'Dados importados');
   };
   rd.readAsText(f); e.target.value='';
@@ -1973,20 +2075,22 @@ function desfazer(i){
 /* ---------- eventos ---------- */
 document.getElementById('titulo').onchange=e=>{ exec(DB.cfg({titulo:e.target.value.trim()||'Minha área'})); };
 document.getElementById('ano').onchange=e=>{ if(+e.target.value) exec(DB.cfg({ano:+e.target.value})); };
-document.getElementById('fltPessoa').onchange=e=>{ F.pessoa=e.target.value; render(); };
-criaCombo('fltAcao', {
-  destaca:true,
-  items: () => [{v:'', t:`Todas as ações${F.pessoa?' da pessoa':F.setor?' da área':''}`, todas:true}, ...acoesBase().map(a=>({v:a.id, t:a.nome}))],
-  value: () => F.acao,
-  pick: v => { F.acao = v; render(); }
-});
+const itensArea = () => arvore(S.setores).map(({x,nivel})=>({v:x.id, t:x.nome, nivel}));
+const multiArea = (id, f) => criaMulti(id, {todos:()=>'Todas as áreas', busca:'Buscar área…', items:itensArea, get:()=>f.setor, set:v=>{ f.setor=v; render(); }});
+const multiPessoa = (id, f) => criaMulti(id, {todos:()=>f.setor.length?'Todas as pessoas da área':'Todas as pessoas', busca:'Buscar pessoa…',
+  items:()=>pessoasDasAreas(f.setor).map(p=>({v:p.id, t:p.nome})), get:()=>f.pessoa, set:v=>{ f.pessoa=v; render(); }});
+multiArea('fltSetor', F); multiPessoa('fltPessoa', F);
+criaMulti('fltAcao', {todos:()=>`Todas as ações${F.pessoa.length?' das pessoas':F.setor.length?' da área':''}`, busca:'Buscar ação…',
+  items:()=>acoesBase().map(a=>({v:a.id, t:a.nome})), get:()=>F.acao, set:v=>{ F.acao=v; render(); }});
+multiArea('fpSetor', FP); multiPessoa('fpPessoa', FP);
+multiArea('frSetor', FR); multiPessoa('frPessoa', FR);
 criaCombo('fAcaoCb', {
-  vazio:'Cadastre uma ação primeiro',
-  items: () => S.acoes.map(a=>({v:a.id, t:a.nome})),
+  vazio:'Nenhuma ação com esse filtro',
+  items: () => filtraAcoes(FR).map(a=>({v:a.id, t:a.nome})),
   value: () => document.getElementById('fAcao').value,
   pick: v => { document.getElementById('fAcao').value = v; combos.fAcaoCb.atualiza(); renderMeses(); presetValor(); atualizaHint(); }
 });
-document.getElementById('fltSetor').onchange=e=>{ F.setor=e.target.value; render(); };
+
 document.getElementById('sNome').onkeydown=e=>{ if(e.key==='Enter') novoSetor(); };
 document.getElementById('oNome').onkeydown=e=>{ if(e.key==='Enter') novaObra(); };
 document.getElementById('modal').addEventListener('mousedown',e=>{ if(e.target.id==='modal') fecharLancamento(); });
